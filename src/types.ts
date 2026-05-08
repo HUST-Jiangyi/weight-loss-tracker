@@ -8,13 +8,22 @@ export interface UserProfile {
   weight: number;
 }
 
-export interface FoodItem {
+export interface FoodTemplate {
   id: string;
   name: string;
   aliases: string[];
   kcal: number;
-  unit: string;
   category: string;
+  source: 'builtin' | 'custom';
+}
+
+export interface ExerciseTemplate {
+  id: string;
+  name: string;
+  aliases: string[];
+  kcal: number;
+  category: string;
+  source: 'builtin' | 'custom';
 }
 
 export interface IntakeRecord {

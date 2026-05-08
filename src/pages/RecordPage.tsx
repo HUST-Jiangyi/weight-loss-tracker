@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context';
-import { searchFoods } from '../data/foods';
 import { nowTime } from '../utils';
 
 export default function RecordPage({ initialTab, onBack }: { initialTab?: 'intake' | 'exercise'; onBack: () => void }) {
@@ -31,7 +30,7 @@ export default function RecordPage({ initialTab, onBack }: { initialTab?: 'intak
 }
 
 function IntakeForm({ onBack }: { onBack: () => void }) {
-  const { addIntake } = useApp();
+  const { addIntake, searchFoods } = useApp();
   const [foodName, setFoodName] = useState('');
   const [kcal, setKcal] = useState('');
   const [time, setTime] = useState(nowTime());
@@ -53,7 +52,7 @@ function IntakeForm({ onBack }: { onBack: () => void }) {
       }
     }, 200);
     return () => clearTimeout(timer);
-  }, [foodName]);
+  }, [foodName, searchFoods]);
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
@@ -91,7 +90,7 @@ function IntakeForm({ onBack }: { onBack: () => void }) {
           <input
             ref={inputRef}
             type="text"
-            placeholder="输入食物名称搜索..."
+            placeholder="搜索食物模板..."
             value={foodName}
             onChange={e => setFoodName(e.target.value)}
             autoComplete="off"
@@ -106,7 +105,7 @@ function IntakeForm({ onBack }: { onBack: () => void }) {
                   onClick={() => selectFood(item)}
                 >
                   <span className="search-result-name">{item.name}</span>
-                  <span className="search-result-kcal">{item.kcal} kcal / {item.unit}</span>
+                  <span className="search-result-kcal">· {item.kcal} kcal</span>
                 </button>
               ))}
             </div>
@@ -154,11 +153,46 @@ function IntakeForm({ onBack }: { onBack: () => void }) {
 }
 
 function ExerciseForm({ onBack }: { onBack: () => void }) {
-  const { addExercise } = useApp();
+  const { addExercise, searchExercises } = useApp();
   const [name, setName] = useState('');
   const [kcal, setKcal] = useState('');
   const [time, setTime] = useState(nowTime());
   const [note, setNote] = useState('');
+  const [results, setResults] = useState<ReturnType<typeof searchExercises>>([]);
+  const [showResults, setShowResults] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (name.trim()) {
+        const r = searchExercises(name);
+        setResults(r);
+        setShowResults(true);
+      } else {
+        setResults([]);
+        setShowResults(false);
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [name, searchExercises]);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowResults(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
+
+  const selectExercise = (item: typeof results[0]) => {
+    setName(item.name);
+    setKcal(String(item.kcal));
+    setShowResults(false);
+    inputRef.current?.focus();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,12 +209,31 @@ function ExerciseForm({ onBack }: { onBack: () => void }) {
     <form onSubmit={handleSubmit}>
       <div className="form-group">
         <label>运动名称</label>
-        <input
-          type="text"
-          placeholder="如：跑步、游泳"
-          value={name}
-          onChange={e => setName(e.target.value)}
-        />
+        <div className="search-wrapper" ref={searchRef}>
+          <input
+            ref={inputRef}
+            type="text"
+            placeholder="搜索运动模板..."
+            value={name}
+            onChange={e => setName(e.target.value)}
+            autoComplete="off"
+          />
+          {showResults && results.length > 0 && (
+            <div className="search-results">
+              {results.map(item => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="search-result-item"
+                  onClick={() => selectExercise(item)}
+                >
+                  <span className="search-result-name">{item.name}</span>
+                  <span className="search-result-kcal">· {item.kcal} kcal</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="form-group">
@@ -208,7 +261,7 @@ function ExerciseForm({ onBack }: { onBack: () => void }) {
         <label>备注（可选）</label>
         <input
           type="text"
-          placeholder="如：晨跑30分钟"
+          placeholder="如：晨跑、晚上"
           value={note}
           onChange={e => setNote(e.target.value)}
         />

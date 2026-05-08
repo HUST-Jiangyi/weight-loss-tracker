@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { useApp } from './context';
 import TodayPage from './pages/TodayPage';
 import RecordPage from './pages/RecordPage';
+import LibraryPage from './pages/LibraryPage';
 import HistoryPage from './pages/HistoryPage';
 import ProfilePage from './pages/ProfilePage';
 import WelcomePage from './pages/WelcomePage';
 
-type Page = 'today' | 'record' | 'history' | 'profile';
+type Page = 'today' | 'record' | 'library' | 'history' | 'profile';
 
 export default function App() {
   const { profile, loading } = useApp();
@@ -30,6 +31,12 @@ export default function App() {
         />
       )}
       {page === 'record' && <RecordPage initialTab={recordTab} onBack={() => setPage('today')} />}
+      {page === 'library' && (
+        <LibraryPage
+          onAddIntake={() => goToRecord('intake')}
+          onAddExercise={() => goToRecord('exercise')}
+        />
+      )}
       {page === 'history' && <HistoryPage />}
       {page === 'profile' && <ProfilePage />}
 
@@ -39,9 +46,9 @@ export default function App() {
           <span className="nav-icon">📊</span>
           <span>今日</span>
         </button>
-        <button className={`nav-item ${page === 'record' ? 'active' : ''}`} onClick={() => goToRecord('intake')}>
-          <span className="nav-icon">🍽️</span>
-          <span>记录</span>
+        <button className={`nav-item ${page === 'library' ? 'active' : ''}`} onClick={() => setPage('library')}>
+          <span className="nav-icon">📚</span>
+          <span>库</span>
         </button>
         <button className={`nav-item ${page === 'history' ? 'active' : ''}`} onClick={() => setPage('history')}>
           <span className="nav-icon">📅</span>

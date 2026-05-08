@@ -1,15 +1,16 @@
 import { openDB, type IDBPDatabase } from 'idb';
-import type { UserProfile, IntakeRecord, ExerciseRecord } from './types';
+import type { UserProfile, IntakeRecord, ExerciseRecord, FoodTemplate, ExerciseTemplate } from './types';
 
 const DB_NAME = 'weight-loss-tracker';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase> | null = null;
 
 function getDB() {
   if (!dbPromise) {
     dbPromise = openDB(DB_NAME, DB_VERSION, {
-      upgrade(db) {
+      upgrade(db, oldVersion) {
+        // v1 stores
         if (!db.objectStoreNames.contains('profile')) {
           db.createObjectStore('profile', { keyPath: 'id' });
         }
@@ -20,6 +21,13 @@ function getDB() {
         if (!db.objectStoreNames.contains('exerciseRecords')) {
           const store = db.createObjectStore('exerciseRecords', { keyPath: 'id' });
           store.createIndex('date', 'date');
+        }
+        // v2 stores
+        if (!db.objectStoreNames.contains('foodTemplates')) {
+          db.createObjectStore('foodTemplates', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('exerciseTemplates')) {
+          db.createObjectStore('exerciseTemplates', { keyPath: 'id' });
         }
       },
     });
@@ -82,32 +90,60 @@ export async function deleteExerciseRecord(id: string): Promise<void> {
   await db.delete('exerciseRecords', id);
 }
 
-// Clear all data
-export async function clearAllData(): Promise<void> {
+// Food Templates (custom)
+export async function getCustomFoodTemplates(): Promise<FoodTemplate[]> {
   const db = await getDB();
-  await db.clear('profile');
-  await db.clear('intakeRecords');
-  await db.clear('exerciseRecords');
+  return db.getAll('foodTemplates');
 }
 
-// Get all dates with records (for history)
+export async function addFoodTemplate(template: FoodTemplate): Promise<void> {
+  const db = await getDB();
+  await db.add('foodTemplates', template);
+}
+
+export async function deleteFoodTemplate(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('foodTemplates', id);
+}
+
+// Exercise Templates (custom)
+export async function getCustomExerciseTemplates(): Promise<ExerciseTemplate[]> {
+  const db = await getDB();
+  return db.getAll('exerciseTemplates');
+}
+
+export async function addExerciseTemplate(template: ExerciseTemplate): Promise<void> {
+  const db = await getDB();
+  await db.add('exerciseTemplates', template);
+}
+
+export async function deleteExerciseTemplate(id: string): Promise<void> {
+  const db = await getDB();
+  await db.delete('exerciseTemplates', id);
+}
+
+// Clear all data (including custom templates)
+export async function clearAllData(): Promise<void> {
+  const db = await getDB();
+  db.clear('profile');
+  db.clear('intakeRecords');
+  db.clear('exerciseRecords');
+  db.clear('foodTemplates');
+  db.clear('exerciseTemplates');
+}
+
+// Get all dates with records
 export async function getAllDatesWithRecords(): Promise<string[]> {
   const db = await getDB();
-  const intakeDates = await db.getAllKeys('intakeRecords');
-  const exerciseDates = await db.getAllKeys('exerciseRecords');
-  const allDates = new Set<string>();
-
-  // We need to get the actual date values, not just keys (which are IDs)
   const intakes = await db.getAll('intakeRecords');
   const exercises = await db.getAll('exerciseRecords');
-
+  const allDates = new Set<string>();
   intakes.forEach(r => allDates.add(r.date));
   exercises.forEach(r => allDates.add(r.date));
-
   return Array.from(allDates).sort().reverse();
 }
 
-// Get records for multiple dates efficiently
+// Get records for a specific date
 export async function getRecordsForDate(date: string): Promise<{
   intakes: IntakeRecord[];
   exercises: ExerciseRecord[];

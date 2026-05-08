@@ -1,10 +1,16 @@
 import { useApp } from '../context';
 
+function sortByTime<T extends { time: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => a.time.localeCompare(b.time));
+}
+
 export default function TodayPage({ onAddIntake, onAddExercise }: {
   onAddIntake: () => void;
   onAddExercise: () => void;
 }) {
   const { profile, intakes, exercises, totalIntake, totalExercise, bmr, netEnergy, deleteIntake, deleteExercise } = useApp();
+  const sortedIntakes = sortByTime(intakes);
+  const sortedExercises = sortByTime(exercises);
 
   if (!profile) return null;
 
@@ -68,7 +74,7 @@ export default function TodayPage({ onAddIntake, onAddExercise }: {
             </div>
           ) : (
             <ul className="record-list">
-              {intakes.map(r => (
+              {sortedIntakes.map(r => (
                 <li key={r.id} className="record-item">
                   <div className="record-info">
                     <div className="record-name">{r.foodName}</div>
@@ -94,7 +100,7 @@ export default function TodayPage({ onAddIntake, onAddExercise }: {
             </div>
           ) : (
             <ul className="record-list">
-              {exercises.map(r => (
+              {sortedExercises.map(r => (
                 <li key={r.id} className="record-item">
                   <div className="record-info">
                     <div className="record-name">{r.name}</div>

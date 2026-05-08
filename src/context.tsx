@@ -1,7 +1,9 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from 'react';
-import type { UserProfile, IntakeRecord, ExerciseRecord } from './types';
+import type { UserProfile, IntakeRecord, ExerciseRecord, FoodTemplate, ExerciseTemplate } from './types';
 import { calcBMR, today, generateId } from './utils';
 import * as db from './db';
+import { searchFoodTemplates } from './data/foods';
+import { searchExerciseTemplates } from './data/exercises';
 
 interface AppState {
   profile: UserProfile | null;
@@ -23,6 +25,17 @@ interface AppContextValue extends AppState {
   totalIntake: number;
   totalExercise: number;
   netEnergy: number;
+  // Template management
+  searchFoods: (query: string, maxResults?: number) => FoodTemplate[];
+  searchExercises: (query: string, maxResults?: number) => ExerciseTemplate[];
+  getCustomFoodTemplates: () => Promise<FoodTemplate[]>;
+  getCustomExerciseTemplates: () => Promise<ExerciseTemplate[]>;
+  addCustomFoodTemplate: (name: string, kcal: number, category: string) => Promise<void>;
+  addCustomExerciseTemplate: (name: string, kcal: number, category: string) => Promise<void>;
+  deleteCustomFoodTemplate: (id: string) => Promise<void>;
+  deleteCustomExerciseTemplate: (id: string) => Promise<void>;
+  getAllFoodTemplates: (customFoods: FoodTemplate[]) => FoodTemplate[];
+  getAllExerciseTemplates: (customExercises: ExerciseTemplate[]) => ExerciseTemplate[];
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -59,14 +72,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addIntake = useCallback(async (foodName: string, kcal: number, time: string, note: string) => {
     const d = today();
-    const record: IntakeRecord = {
-      id: generateId(),
-      foodName,
-      kcal,
-      time,
-      note,
-      date: d,
-    };
+    const record: IntakeRecord = { id: generateId(), foodName, kcal, time, note, date: d };
     await db.addIntakeRecord(record);
     setState(s => ({ ...s, intakes: [...s.intakes, record] }));
   }, []);
@@ -78,14 +84,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addExercise = useCallback(async (name: string, kcal: number, time: string, note: string) => {
     const d = today();
-    const record: ExerciseRecord = {
-      id: generateId(),
-      name,
-      kcal,
-      time,
-      note,
-      date: d,
-    };
+    const record: ExerciseRecord = { id: generateId(), name, kcal, time, note, date: d };
     await db.addExerciseRecord(record);
     setState(s => ({ ...s, exercises: [...s.exercises, record] }));
   }, []);
@@ -103,6 +102,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshToday = useCallback(async () => {
     await loadToday();
   }, [loadToday]);
+
+  // Template functions
+  const searchFoods = useCallback((query: string, maxResults = 10) => {
+    return searchFoodTemplates(query, maxResults);
+  }, []);
+
+  const searchExercises = useCallback((query: string, maxResults = 10) => {
+    return searchExerciseTemplates(query, maxResults);
+  }, []);
+
+  const getCustomFoodTemplatesFn = useCallback(async () => {
+    return db.getCustomFoodTemplates();
+  }, []);
+
+  const getCustomExerciseTemplatesFn = useCallback(async () => {
+    return db.getCustomExerciseTemplates();
+  }, []);
+
+  const addCustomFoodTemplate = useCallback(async (name: string, kcal: number, category: string) => {
+    const template: FoodTemplate = {
+      id: generateId(),
+      name,
+      aliases: [],
+      kcal,
+      category,
+      source: 'custom',
+    };
+    await db.addFoodTemplate(template);
+  }, []);
+
+  const addCustomExerciseTemplate = useCallback(async (name: string, kcal: number, category: string) => {
+    const template: ExerciseTemplate = {
+      id: generateId(),
+      name,
+      aliases: [],
+      kcal,
+      category,
+      source: 'custom',
+    };
+    await db.addExerciseTemplate(template);
+  }, []);
+
+  const deleteCustomFoodTemplate = useCallback(async (id: string) => {
+    await db.deleteFoodTemplate(id);
+  }, []);
+
+  const deleteCustomExerciseTemplate = useCallback(async (id: string) => {
+    await db.deleteExerciseTemplate(id);
+  }, []);
+
+  const getAllFoodTemplates = useCallback((customFoods: FoodTemplate[]) => {
+    return customFoods;
+  }, []);
+
+  const getAllExerciseTemplates = useCallback((customExercises: ExerciseTemplate[]) => {
+    return customExercises;
+  }, []);
 
   const profile = state.profile;
   const bmr = profile ? calcBMR(profile.gender, profile.weight, profile.height, profile.age) : 0;
@@ -124,6 +180,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       totalIntake,
       totalExercise,
       netEnergy,
+      searchFoods,
+      searchExercises,
+      getCustomFoodTemplates: getCustomFoodTemplatesFn,
+      getCustomExerciseTemplates: getCustomExerciseTemplatesFn,
+      addCustomFoodTemplate,
+      addCustomExerciseTemplate,
+      deleteCustomFoodTemplate,
+      deleteCustomExerciseTemplate,
+      getAllFoodTemplates,
+      getAllExerciseTemplates,
     }}>
       {children}
     </AppContext.Provider>
